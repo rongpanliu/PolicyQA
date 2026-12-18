@@ -14,7 +14,7 @@ def get_embeddings() -> OpenAIEmbeddings:
     return OpenAIEmbeddings(
         model=settings.openai_embedding_model,
         api_key=settings.openai_api_key,
-        base_url=OPENAI_BASE_URL,
+        base_url=settings.openai_base_url,
         chunk_size=10,
         check_embedding_ctx_length=False,
     )
