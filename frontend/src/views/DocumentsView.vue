@@ -19,7 +19,7 @@ function getErrorMessage(exc: any) {
 }
 
 async function load() {
-  documents.value = (await api.get("/documents")).data;
+  documents.value = (await api.get("/documents/")).data;
 }
 async function upload() {
   if (!file.value) return;
@@ -32,22 +32,28 @@ async function upload() {
   error.value = "";
   const form = new FormData();
   form.append("file", file.value);
-  // 兼容当前后端（query 参数）和新版后端（multipart 表单字段）。
   form.append("topic", normalizedTopic);
   if (effectiveDate.value) form.append("effective_date", effectiveDate.value);
   try {
-    await api.post("/documents/", form, {
-      params: {
-        topic: normalizedTopic,
-        ...(effectiveDate.value && { effective_date: effectiveDate.value }),
-      },
-    });
+    await api.post("/documents/", form);
     file.value = undefined;
-    await load();
   } catch (exc: any) {
     error.value = getErrorMessage(exc);
   } finally {
     busy.value = false;
+    await load();
+  }
+}
+async function retry(id: string) {
+  busy.value = true;
+  error.value = "";
+  try {
+    await api.post(`/documents/${id}/retry`);
+  } catch (exc: any) {
+    error.value = getErrorMessage(exc);
+  } finally {
+    busy.value = false;
+    await load();
   }
 }
 async function remove(id: string) {
@@ -75,7 +81,7 @@ onMounted(load);
       <div>
         <p class="eyebrow">KNOWLEDGE BASE</p>
         <h1>政策知识库</h1>
-        <p>上传和重建索引时，文档分块会发送至 OpenAI 生成向量。</p>
+        <p>上传、重试和重建索引时，文档分块会发送至 OpenAI 生成向量。</p>
       </div>
       <button class="secondary" :disabled="busy" @click="rebuild">重建索引</button>
     </header>
@@ -100,7 +106,7 @@ onMounted(load);
       </div>
       <div class="card">
         <div class="card-title">
-          <h2>已索引文档</h2><span>{{ documents.length }} 份</span>
+          <h2>文档列表</h2><span>{{ documents.length }} 份</span>
         </div>
         <div v-if="!documents.length" class="empty">尚未导入资料</div>
         <div v-for="doc in documents" :key="doc.id" class="document-row">
@@ -114,7 +120,11 @@ onMounted(load);
             </span>
           </div>
           <span :class="['badge', doc.status]">{{ doc.status }}</span>
-          <button class="text danger" @click="remove(doc.id)">删除</button>
+          <button
+            v-if="doc.status === 'failed' && !doc.chunk_count && doc.error_message !== '清理文档失败'"
+            class="secondary" :disabled="busy" @click="retry(doc.id)"
+          >重试</button>
+          <button class="text danger" :disabled="busy" @click="remove(doc.id)">删除</button>
         </div>
       </div>
     </div>

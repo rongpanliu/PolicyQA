@@ -42,6 +42,11 @@ def document_chunks(document_id: str, db: Session = Depends(get_session)):
     return chunk_repository.list_chunks(db, document_id)
 
 
+@router.post("/{document_id}/retry", response_model=DocumentOut)
+def retry_upload(document_id: str, db: Session = Depends(get_session)):
+    return document_service.retry_upload(db, document_id)
+
+
 @router.delete("/{document_id}", status_code=204)
 def remove_document(document_id: str, db: Session = Depends(get_session)):
     document_service.delete_document(db, document_id)

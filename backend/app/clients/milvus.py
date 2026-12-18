@@ -12,10 +12,16 @@ from app.models.document import PolicyDocument
 def get_vector_store() -> Milvus:
     settings = get_settings()
     uri = settings.milvus_uri
+    connection_args = {}
     if not uri:
         directory = BACKEND_ROOT / settings.milvus_path
         directory.mkdir(parents=True, exist_ok=True)
         uri = str(directory / "milvus_demo.db")
+        # Lite 在同一进程中运行，空闲期间无需通过 gRPC 发送保活心跳。
+        connection_args["grpc_options"] = {
+            "grpc.keepalive_permit_without_calls": 0,
+            "grpc.keepalive_time_ms": 300_000,
+        }
     index = (
         {"index_type": "HNSW", "metric_type": "COSINE", "params": {"M": 16, "efConstruction": 128}}
         if settings.milvus_uri else
@@ -26,7 +32,7 @@ def get_vector_store() -> Milvus:
     return Milvus(
         embedding_function=get_embeddings(),
         collection_name=collection,
-        connection_args={"uri": uri},
+        connection_args={"uri": uri, **connection_args},
         index_params=index,
         auto_id=False,
         consistency_level="Strong",

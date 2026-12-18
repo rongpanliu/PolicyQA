@@ -6,7 +6,7 @@ from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
-OPENAI_BASE_URL = "https://api.openai.com/v1"
+OPENAI_BASE_URL = "https://api.openai-proxy.org/v1"
 
 
 class Settings(BaseSettings):
@@ -22,10 +22,11 @@ class Settings(BaseSettings):
     )
     upload_path: Path = Path("data/uploads")
     max_upload_mb: int = Field(20, gt=0)
-    milvus_uri: str = "http://localhost:19530"
+    milvus_uri: str = ""
     milvus_path: Path = Path("data/milvus")
 
     openai_api_key: SecretStr = SecretStr("")
+    openai_base_url:str = "https://api.openai-proxy.org/v1"
     openai_model: str = Field("gpt-4.1-mini", min_length=1)
     openai_embedding_model: Literal["text-embedding-3-small", "text-embedding-3-large"] = (
         "text-embedding-3-small"

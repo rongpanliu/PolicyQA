@@ -11,7 +11,7 @@ def create_chat_model(config: ModelConfigOut) -> ChatOpenAI:
         raise BusinessError("请在后端配置 OPENAI_API_KEY", 503)
     return ChatOpenAI(
         model=config.model,
-        base_url=OPENAI_BASE_URL,
+        base_url=settings.openai_base_url,
         api_key=settings.openai_api_key,
         temperature=None,
     )
