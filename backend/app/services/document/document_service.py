@@ -15,6 +15,7 @@ from app.models.document import PolicyDocument
 from app.repositories import chunk_repository, document_repository
 from app.schemas.chat import RetrievalFilters
 from app.services.document.ingestion import save_chunks
+from app.services.document.parser import convert_pdf, delete_markdown
 from app.utils.file import save_upload
 
 
@@ -28,13 +29,11 @@ def _cleanup_version(document_id: str, version: int) -> None:
 def ingest_upload(
     db: Session, file: UploadFile, topic: str | None, effective_date: date | None
 ) -> PolicyDocument:
-    if not get_settings().openai_api_key:
-        raise BusinessError("请在后端配置 OPENAI_API_KEY", 503)
     document_id = new_id()
     filename, path = save_upload(file, document_id)
     doc = PolicyDocument(
         id=document_id, filename=filename, stored_path=str(path),
-        content_type=file.content_type or "application/octet-stream",
+        content_type="application/pdf",
         topic=topic, effective_date=effective_date,
     )
     try:
@@ -49,8 +48,6 @@ def ingest_upload(
 
 
 def retry_upload(db: Session, document_id: str) -> PolicyDocument:
-    if not get_settings().openai_api_key:
-        raise BusinessError("请在后端配置 OPENAI_API_KEY", 503)
     doc = document_repository.get_document(db, document_id, lock=True)
     if doc.status != "failed" or doc.chunk_count or doc.error_message == "清理文档失败":
         raise BusinessError("只能重试入库失败的文档", 409)
@@ -67,7 +64,8 @@ def _index_upload(db: Session, doc: PolicyDocument) -> PolicyDocument:
     db.commit()
     children = []
     try:
-        children = save_chunks(db, doc)
+        markdown = convert_pdf(Path(doc.stored_path), document_id)
+        children = save_chunks(db, doc, markdown)
         add_chunks(doc, children, doc.index_version)
         doc.status = "ready"
         db.commit()
@@ -107,6 +105,7 @@ def delete_document(db: Session, document_id: str) -> None:
     try:
         if doc.chunk_count:
             delete_vectors(doc.id)
+        delete_markdown(doc.id)
         Path(doc.stored_path).unlink(missing_ok=True)
         db.delete(doc)
         db.commit()

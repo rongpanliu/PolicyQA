@@ -20,7 +20,8 @@ class Settings(BaseSettings):
     database_url: SecretStr = SecretStr(
         "mysql+pymysql://root@127.0.0.1:3306/gov_rag?charset=utf8mb4"
     )
-    upload_path: Path = Path("data/uploads")
+    upload_path: Path = Path("data/upload")
+    mineru_tier: Literal["flash", "basic", "standard", "advanced"] = "flash"
     max_upload_mb: int = Field(20, gt=0)
     milvus_uri: str = ""
     milvus_path: Path = Path("data/milvus")
@@ -37,6 +38,10 @@ class Settings(BaseSettings):
     reranker_model: str = "BAAI/bge-reranker-base"
     rerank_top_k: int = Field(4, ge=1, le=20)
     min_evidence_score: float = Field(0.25, ge=0, le=1)
+
+    @property
+    def upload_dir(self) -> Path:
+        return BACKEND_ROOT / self.upload_path
 
 
 @lru_cache

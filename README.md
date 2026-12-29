@@ -18,7 +18,7 @@
 
 启动项目后，找一份可以公开分享的办事指南，试试下面三步。
 
-1. **导入文档**　进入「后台管理 → 知识库」，填写主题并上传 PDF、DOCX 或 TXT。等文档状态变为 `ready`。
+1. **导入文档**　进入「后台管理 → 知识库」，填写主题并上传 PDF。等文档状态变为 `ready`。
 2. **提出问题**　点击「返回问答」，用自己的话询问办理条件、材料清单或时间要求。
 3. **核对依据**　展开回答下方的引用，核对原文中的适用对象、时间限制和例外条款。
 
@@ -63,6 +63,8 @@ python -m pip install -r requirements.txt
 | `OPENAI_MODEL` | 用于问答、问题改写和可选模型评审的模型名称 |
 | `OPENAI_EMBEDDING_MODEL` | 文档和问题共用的向量模型，支持 `text-embedding-3-small` 或 `text-embedding-3-large` |
 | `MILVUS_URI` | 留空使用本地 Milvus Lite，连接独立部署的 Milvus 时填写服务地址 |
+| `UPLOAD_PATH` | 默认 `data/upload`，相对于 `backend`。旧配置如为 `data/uploads`，可改为新路径，已入库的原件仍按数据库记录定位 |
+| `MINERU_TIER` | 本地 MinerU 4.0.12 解析模式，默认 `flash`。可按需选择 `basic`、`standard` 或 `advanced` |
 
 > [!IMPORTANT]
 > 请在填写密钥前明确设置 `OPENAI_BASE_URL`。当前代码默认使用第三方中转服务。本地保存索引时，文档片段、问题及相关证据仍会按需发送到配置的模型服务，可能产生费用。请先确认资料允许外发，并避免将密钥、上传文件或本地索引提交到公开仓库。
@@ -96,7 +98,9 @@ npm run dev
 
 ```mermaid
 flowchart TD
-    A[上传文档] --> B[提取正文并按章节分块]
+    A[上传 PDF] --> RAW[保存原件到 raw]
+    RAW --> MD[本地 MinerU 转为 Markdown 并保存到 md]
+    MD --> B[读取 Markdown 按页和章节切分父子块]
     B --> C[(MySQL 保存原文分块)]
     B --> D[(Milvus 保存子块向量)]
     Q[用户提问] --> R[按需改写问题]
@@ -167,14 +171,16 @@ flowchart TD
 <details>
 <summary><strong>上传成功后，为什么还查不到内容？</strong></summary>
 
-先在知识库查看文档状态。只有 `ready` 状态的文档参与检索。若显示 `failed`，查看失败原因，检查模型服务连接与向量模型权限，再点击「重试」。更换向量模型后，请为已有文档重建索引。
+只有 `ready` 状态的文档参与检索。原件保存在 `backend/data/upload/raw/<文档ID>.pdf`，转换结果保存在 `backend/data/upload/md/<文档ID>/document.md`，图片按需保存在同级 `images/`。Markdown 中的分页注释用于还原 PDF 页码。
+
+若显示 `failed`，请按错误提示处理后点击「重试」。转换失败时会保留原件，重试会重新解析。向量化失败时会复用已保存的 Markdown。重建索引只使用已入库的分块。删除文档时会一并清理原件、转换结果和索引。
 
 </details>
 
 <details>
 <summary><strong>能读取扫描版 PDF 吗？</strong></summary>
 
-当前支持可提取文字的 PDF、DOCX 和 UTF-8 编码的 TXT，默认单个文件上限为 20 MB。纯图片扫描件需要先做文字识别（OCR）。
+仅支持 PDF，默认单个文件上限为 20 MB。MinerU 自动判断是否需要 OCR。扫描件和更高质量的解析模式可能需要额外模型，首次使用时请确保模型缓存目录可读写，且能下载所需权重。解析在本机进行，向量化仍使用配置的模型服务。
 
 </details>
 

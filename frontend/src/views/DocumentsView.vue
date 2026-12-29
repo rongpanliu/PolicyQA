@@ -21,6 +21,15 @@ function getErrorMessage(exc: any) {
 async function load() {
   documents.value = (await api.get("/documents/")).data;
 }
+function choosePdf(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const selected = input.files?.[0];
+  input.value = "";
+  if (!selected) return;
+  const valid = /\.pdf$/i.test(selected.name);
+  file.value = valid ? selected : undefined;
+  error.value = valid ? "" : "仅支持上传 PDF 文档";
+}
 async function upload() {
   if (!file.value) return;
   const normalizedTopic = topic.value.trim();
@@ -93,11 +102,12 @@ onMounted(load);
         <label class="drop">
           <input
             type="file"
-            accept=".pdf,.docx,.txt"
-            @change="file = ($event.target as HTMLInputElement).files?.[0]"
+            accept=".pdf,application/pdf"
+            :disabled="busy"
+            @change="choosePdf"
           />
-          <b>{{ file?.name || "选择 PDF、DOCX 或 TXT" }}</b>
-          <span>单个文件不超过 20MB</span>
+          <b>{{ file?.name || "选择 PDF 文档" }}</b>
+          <span>单个文件不超过 20 MB，上传后由 MinerU 转为 Markdown 并切分</span>
         </label>
         <p v-if="error" class="error">{{ error }}</p>
         <button :disabled="!file || !topic.trim() || busy" @click="upload">

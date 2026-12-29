@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 HEADING = re.compile(
-    r"(?m)^[ \t]*(?:第[一二三四五六七八九十百零〇\d]+[章节条]|"
+    r"(?m)^[ \t]*(?:#{1,6}[ \t]+|第[一二三四五六七八九十百零〇\d]+[章节条]|"
     r"[一二三四五六七八九十]+[、.]|\d+[、.](?!\d)).*$"
 )
 
@@ -19,7 +19,10 @@ def split_policy_text(
     children = RecursiveCharacterTextSplitter(
         chunk_size=child_size, chunk_overlap=child_overlap, separators=separators
     )
-    headings = [(m.start(), m.group().strip()[:255]) for m in HEADING.finditer(text)]
+    headings = [
+        (m.start(), m.group().strip().lstrip("#").strip()[:255])
+        for m in HEADING.finditer(text)
+    ]
     if not headings or headings[0][0] > 0:
         headings.insert(0, (0, None))
     headings.append((len(text), None))
